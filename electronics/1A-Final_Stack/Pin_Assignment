@@ -10,7 +10,7 @@ Magnetic encoder 1:
   SCL --> PA8
   SDA --> PB4
 ESP 32:
-  TX: TBC --> STM32 RX: PA10
-  RX: TBC --> STM32 TX: PA9
+  TX: 21 --> STM32 RX: PA10
+  RX: 20 --> STM32 TX: PA9
 
 
