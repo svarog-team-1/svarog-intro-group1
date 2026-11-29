@@ -2,15 +2,15 @@ MPU6050:
   SCL --> STM32 PB6
   SDA --> STM32 PB7
 DRIVER 1 (3 Analogue(PWM) + 1 Digital)
-  IN1 --> STM32 PA8
-  IN2 --> STM32 PA9
-  IN3 --> STM32 PA10
+  IN1 --> STM32 PA0
+  IN2 --> STM32 PA1
+  IN3 --> STM32 PA2
   EN  --> STM32 PB1
 Magnetic encoder 1:
   SCL --> PA8
   SDA --> PB4
 ESP 32:
-  TX: TBC --> STM32 RX: PA3
-  RX: TBC --> STM32 TX: PA2
+  TX: TBC --> STM32 RX: PA10
+  RX: TBC --> STM32 TX: PA9
 
 
