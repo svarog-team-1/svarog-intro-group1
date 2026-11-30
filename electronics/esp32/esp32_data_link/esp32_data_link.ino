@@ -2,7 +2,6 @@
 #include "HammingCode.h"
 #include <Adafruit_MPU6050.h>
 #include <Adafruit_Sensor.h>
-#include <MockMPU.h>
 #include <WebSocketsServer.h>
 #include <cassert>
 
@@ -10,6 +9,10 @@ static constexpr int SERIAL_BAUD = 115200;
 static constexpr int UART_BAUD   = 115200;
 static constexpr int DATABUFSIZE = 128;
 static constexpr int CODESIZE    = 8;
+// Use default pins
+static constexpr int RX_GPIO     = -1;
+static constexpr int TX_GPIO     = -1;
+
 
 const char* ssid = "esp32";
 const uint16_t PORT = 400;
@@ -21,7 +24,6 @@ static uint32_t lastSample = 0;
 static int batchCount = 0;
 
 
-MockMPU mpu;
 HardwareSerial ESPSerial(2);
 // Uncomment when using real sensor,
 // 
@@ -34,15 +36,15 @@ void readSensor() {
   }
 
   uint8_t read_buf[(DATABUFSIZE - CODESIZE) / 8];
-  uint8_t write_buf[DATABUFSIZE / 8]
-  size_t ok = ESPSerial.readBytes(&read_buf, DATABUFSIZE - CODESIZE);
+  uint8_t write_buf[DATABUFSIZE / 8];
+  size_t ok = ESPSerial.readBytes(read_buf, sizeof(read_buf));
 
 
-  if (ok == 0) {
+  if (ok != sizeof(read_buf)) {
     return;
   }
 
-  encode(&read_buf, &batch[batchCount++]);
+  encode(read_buf, batch[batchCount++]);
 }
 
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length) {

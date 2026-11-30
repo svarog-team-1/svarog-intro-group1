@@ -1,2 +1,3 @@
 mac_test_esp32/*
 libraries/*
+*.csv
