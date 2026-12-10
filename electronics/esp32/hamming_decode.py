@@ -47,7 +47,7 @@ def calculate_error_syndrome(code):
             overall ^= 1
             for p in range(7):
                 if pos & (1 << p):
-                    sec_syndrome |= (1 << p)
+                    sec_syndrome ^= (1 << p)
         d += 1
 
     # 2. XOR in the received 7 SEC parity bits (bits 0..6 of byte 9)
