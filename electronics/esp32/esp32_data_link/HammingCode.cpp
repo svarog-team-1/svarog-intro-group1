@@ -61,7 +61,6 @@ bool decodeAndCorrect(TelemetryPacket* pkt) {
         return true;
     }
 
-    // Recompute actual overall parity across all 80 received bits
     // Note: If a single data or SEC parity bit flipped, expected's bit 7 also flipped,
     // which cancels out in diff's bit 7 (making overall_err == 0 for 1-bit errors!).
     if (overall_err != 0) {
@@ -96,4 +95,3 @@ bool decodeAndCorrect(TelemetryPacket* pkt) {
 
     return false;
 }
-

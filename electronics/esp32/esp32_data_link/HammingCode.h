@@ -9,17 +9,18 @@
 #define DATA_BYTES    9   // 3 bytes (msClock) + 6 bytes (3x int16_t)
 #define PACKET_BYTES  10  // 9 data bytes + 1 byte SECDED Hamming code
 
-// Packed struct matching your exact STM32 UART format (10 bytes total)
+// Packed struct matching the exact STM32 UART format (10 bytes total)
 typedef struct __attribute__((packed)) {
-    uint8_t msClock[3];      // 24-bit unsigned timestamp from STM32
-    int16_t telemetry[3];    // 3 x 16-bit signed words
+    uint8_t msClock[3];      // 24-bit unsigned timestamp from STM32 (little-endian)
+    int16_t telemetry[3];    // 3 x 16-bit signed words (little-endian)
     uint8_t hamming;         // 8-bit unsigned SECDED Hamming code
 } TelemetryPacket;
 
-static_assert(sizeof(TelemetryPacket) == PACKET_BYTES, "TelemetryPacket must be exactly 10 bytes");
-
 #ifdef __cplusplus
+static_assert(sizeof(TelemetryPacket) == PACKET_BYTES, "TelemetryPacket must be exactly 10 bytes");
 extern "C" {
+#else
+_Static_assert(sizeof(TelemetryPacket) == PACKET_BYTES, "TelemetryPacket must be exactly 10 bytes");
 #endif
 
 // Computes the 8-bit SECDED Hamming code for 9 bytes (72 bits) of input data
@@ -34,4 +35,3 @@ bool decodeAndCorrect(TelemetryPacket* pkt);
 #endif
 
 #endif // HAMMINGCODE_H
-
