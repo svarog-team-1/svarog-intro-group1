@@ -3,9 +3,8 @@ from enum import Enum
 from typing import Self
 from collections import deque
 from websockets import ClientConnection
-from hamming_decode import *
+from hamming_decode import CODE_BYTES, Checksum, unpack_packet
 import websockets
-import struct
 
 
 class Mode(Enum):
@@ -13,17 +12,15 @@ class Mode(Enum):
     STREAM = 1
 
 
-class MPU6050Data:
-    def __init__(self, data, CHECKSUM: Checksum):
+class TelemetryData:
+    def __init__(self, ms_clock: int, telemetry: tuple[int, int, int], CHECKSUM: Checksum):
         self.CHECKSUM = CHECKSUM
         if CHECKSUM != Checksum.CORRUPT:
-            self.timestamp = data[0]
-            self.ax = data[1]
-            self.ay = data[2]
-            self.az = data[3]
-            self.gx = data[4]
-            self.gy = data[5]
-            self.gz = data[6]
+            self.timestamp = ms_clock
+            self.ch0 = telemetry[0]
+            self.ch1 = telemetry[1]
+            self.ch2 = telemetry[2]
+            self.telemetry = telemetry
 
     def __getattribute__(self, name):
         if (
@@ -35,14 +32,14 @@ class MPU6050Data:
 
 
 class ESP32_socket_link:
-    PACKET = struct.Struct("<I6h")
+    PACKET_SIZE = CODE_BYTES  # 10 bytes per packet (100 bytes per 10-packet WebSocket batch)
 
     def __init__(self, url: str, MODE: Mode = Mode.BUF_WRITE) -> None:
         self.url: str = url
         self._ws: ClientConnection | None = None
 
         self._MODE: Mode = MODE
-        self._buffer: deque[MPU6050Data] | None = None
+        self._buffer: deque[TelemetryData] | None = None
         if self._MODE == Mode.BUF_WRITE:
             self._buffer = deque(maxlen=100000)
 
@@ -81,14 +78,15 @@ class ESP32_socket_link:
             assert self._buffer is not None
             async for msg in self._ws:
                 if isinstance(msg, bytes):
-                    for offset in range(0, len(msg), self.PACKET.size):
-                        if offset + self.PACKET.size > len(msg):
+                    for offset in range(0, len(msg), self.PACKET_SIZE):
+                        if offset + self.PACKET_SIZE > len(msg):
                             print(
                                 f"partial packet at offset {offset}, frame len {len(msg)}"
                             )
                             break
-                        self._buffer.append(self.unpack_mpu(msg))
-                if isinstance(msg, str):
+                        chunk = msg[offset : offset + self.PACKET_SIZE]
+                        self._buffer.append(self.unpack_telemetry(chunk))
+                elif isinstance(msg, str):
                     print(msg)
         except websockets.ConnectionClosed:
             pass
@@ -101,29 +99,22 @@ class ESP32_socket_link:
             )
         async for msg in self._ws:
             if isinstance(msg, bytes):
-                for offset in range(0, len(msg), self.PACKET.size):
-                    if offset + self.PACKET.size > len(msg):
+                for offset in range(0, len(msg), self.PACKET_SIZE):
+                    if offset + self.PACKET_SIZE > len(msg):
                         print(
                             f"partial packet at offset {offset}, frame len {len(msg)}"
                         )
                         break
-
-                    yield self.unpack_mpu(msg)
-            if isinstance(msg, str):
+                    chunk = msg[offset : offset + self.PACKET_SIZE]
+                    yield self.unpack_telemetry(chunk)
+            elif isinstance(msg, str):
                 print(msg)
 
-    def unpack_mpu(self, msg):
-        syndrome = calculate_error_syndrome(msg)
-        if syndrome > 128:
-            mpuData = MPU6050Data((), Checksum.CORRUPT)
-        elif syndrome == 0:
-            data = self.PACKET.unpack_from(decode(msg, syndrome))
-            mpuData = MPU6050Data(data, Checksum.NO_ERR)
-        else:
-            data = self.PACKET.unpack_from(decode(msg, syndrome))
-            mpuData = MPU6050Data(data, Checksum.BIT_ERR)
-
-        return mpuData
+    def unpack_telemetry(self, packet_bytes: bytes) -> TelemetryData:
+        status, ms_clock, telemetry = unpack_packet(packet_bytes)
+        if status == Checksum.CORRUPT:
+            return TelemetryData(0, (0, 0, 0), Checksum.CORRUPT)
+        return TelemetryData(ms_clock, telemetry, status)
 
     async def issue_command(self, cmd: str) -> bool:
         if self._ws is None:
@@ -134,7 +125,7 @@ class ESP32_socket_link:
         except websockets.ConnectionClosed:
             return False
 
-    def read_data(self) -> list[MPU6050Data]:
+    def read_data(self) -> list[TelemetryData]:
         if self._MODE != Mode.BUF_WRITE:
             raise RuntimeError(
                 f"ERROR: Incorrect access mode, use {Mode.BUF_WRITE.name} instead of {self._MODE.name}"
